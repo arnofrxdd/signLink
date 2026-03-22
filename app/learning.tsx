@@ -1,5 +1,7 @@
-import { ResizeMode, Video } from "expo-av";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import { useVideoPlayer, VideoView } from "expo-video";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -11,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { ProgressBar } from "react-native-paper";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { getVideoByLetter } from "../utils/videoLoader";
 const { width, height } = Dimensions.get("window");
 const Alphabets = `ABCDEFGHIJKLMNOPQRSTUVWXYZ`;
@@ -22,26 +25,27 @@ const quizData = Alphabets.split("").map((char) => ({
 }));
 
 const Learning = () => {
+  const router = useRouter();
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [feedback, setFeedback] = useState(false);
 
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const shakeAnim = useRef(new Animated.Value(0)).current;
-  const videoRef = useRef<Video>(null);
-
   const currentQuestion = quizData[current];
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const player = useVideoPlayer(currentQuestion.video, (p) => {
+    p.loop = true;
+    p.play();
+  });
   const progress = (current + 1) / quizData.length;
 
   useEffect(() => {
-    selected;
-    if (currentQuestion.type === "video" && videoRef.current) {
-      videoRef.current.replayAsync().catch(() => {});
+    if (currentQuestion.type === "video") {
+      player.play();
     }
     setTimeout(() => {
       setSelected("hi");
     }, 1000);
-  }, [current, currentQuestion.type]);
+  }, [current, currentQuestion.type, player]);
 
   const handleNext = () => {
     if (!selected) return;
@@ -60,50 +64,46 @@ const Learning = () => {
     setSelected(null);
     setFeedback(false);
     if (current < quizData.length - 1) setCurrent(current + 1);
-    else alert("🎉 Quiz Finished!");
+    else alert("🎉 Hurray!");
   };
 
   return (
-    <LinearGradient colors={["#0d001a", "#4b0073"]} style={styles.container}>
-      <View style={styles.header}>
-        <ProgressBar
-          progress={progress}
-          color="#ff44aa"
-          style={styles.progress}
+    <LinearGradient colors={["#0d001a", "#1a0033"]} style={styles.container}>
+      <SafeAreaView style={styles.headerSafe}>
+        <View style={styles.headerTop}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <Ionicons name="chevron-back" size={28} color="#ff44aa" />
+          </TouchableOpacity>
+          <View style={styles.headerTextGroup}>
+            <Text style={styles.counter}>Fundamentals</Text>
+            <Text style={styles.counterSmall}>{current + 1} / {quizData.length}</Text>
+          </View>
+        </View>
+        <ProgressBar progress={progress} color="#ff44aa" style={styles.progress} />
+      </SafeAreaView>
+
+      <View style={styles.videoContainer}>
+        <VideoView
+          player={player}
+          style={styles.video}
+          contentFit="cover"
+          nativeControls={false}
+          allowsFullscreen={false}
+          allowsPictureInPicture={false}
         />
-        <Text style={styles.counter}>
-          {current + 1} / {quizData.length}
-        </Text>
       </View>
 
-      {currentQuestion.type === "video" && (
-        <View style={styles.videoContainer}>
-          <Video
-            ref={videoRef}
-            source={currentQuestion.video}
-            style={styles.video}
-            resizeMode={ResizeMode.CONTAIN}
-            isLooping
-            useNativeControls={false}
-          />
-        </View>
-      )}
-
-      <ScrollView
-        style={styles.quizContainer}
-        contentContainerStyle={{ paddingVertical: 20 }}
-      >
+      <ScrollView style={styles.contentScroll} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 20 }}>
         <Text style={styles.questionText}>{currentQuestion.question}</Text>
       </ScrollView>
 
-      <View style={styles.bottom}>
+      <View style={styles.bottomBar}>
         <TouchableOpacity
-          style={[styles.nextBtn, !selected && { opacity: 0.5 }]}
+          style={styles.nextBtn}
           onPress={handleNext}
-          disabled={!selected}
         >
           <Text style={styles.nextText}>
-            {current === quizData.length - 1 ? "Finish" : "Next"}
+            {current === quizData.length - 1 ? "Finish" : "Next Letter"}
           </Text>
         </TouchableOpacity>
       </View>
@@ -112,52 +112,54 @@ const Learning = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: 40, paddingHorizontal: 10 },
-  header: { marginBottom: 15 },
-  progress: { height: 8, borderRadius: 5, marginBottom: 10 },
-  counter: { alignSelf: "flex-end", color: "#fff", fontSize: 14 },
+  container: { flex: 1 },
+  headerSafe: { paddingHorizontal: 20, paddingTop: 10, marginBottom: 20 },
+  headerTop: { flexDirection: 'row', alignItems: 'center', marginBottom: 15 },
+  backBtn: { width: 45, height: 45, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.05)', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
+  headerTextGroup: { flex: 1 },
+  progress: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.1)' },
+  counter: { color: "#fff", fontSize: 18, fontWeight: '800' },
+  counterSmall: { color: "#ff44aa", fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
 
   videoContainer: {
-    width: width * 0.9,
-    aspectRatio: 600 / 900, // maintain video aspect ratio
-    maxHeight: height * 0.5, // optional: prevent huge videos on big screens
+    width: width * 0.85,
+    aspectRatio: 1,
     alignSelf: "center",
-    borderRadius: 12,
+    borderRadius: 30,
     overflow: "hidden",
-    backgroundColor: "#000",
-    marginBottom: 20,
+    backgroundColor: "rgba(0,0,0,0.3)",
+    marginBottom: 25,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.1)',
+    elevation: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 15
   },
   video: { width: "100%", height: "100%" },
 
-  quizContainer: { flex: 1 },
+  contentScroll: { flex: 1 },
   questionText: {
     color: "#fff",
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 15,
+    fontSize: 28,
+    fontWeight: "900",
+    marginBottom: 25,
     textAlign: "center",
   },
-  optionWrapper: { width: "100%" },
-  option: {
-    backgroundColor: "#331155",
-    padding: 14,
-    borderRadius: 12,
-    marginVertical: 6,
-  },
-  optionText: { color: "#fff", fontSize: 16, textAlign: "center" },
-  selectedPending: { backgroundColor: "#6a3b9f" },
-  correct: { backgroundColor: "#28a745" },
-  wrong: { backgroundColor: "#dc3545" },
 
-  bottom: { marginTop: 20, alignItems: "center", marginBottom: 20 },
+  bottomBar: { padding: 20, paddingBottom: 40, alignItems: "center" },
   nextBtn: {
     backgroundColor: "#ff44aa",
-    padding: 15,
-    borderRadius: 10,
+    paddingVertical: 18,
+    borderRadius: 22,
     alignItems: "center",
-    width: "60%",
+    width: "100%",
+    elevation: 10,
+    shadowColor: '#ff44aa',
+    shadowOpacity: 0.4,
+    shadowRadius: 10
   },
-  nextText: { color: "#fff", fontSize: 18, fontWeight: "bold" },
+  nextText: { color: "#fff", fontSize: 18, fontWeight: "900", letterSpacing: 1 },
 });
 
 export default Learning;
